@@ -38,7 +38,7 @@ dependencies:
   flutter_bloc:       # bloc 패키지 추가
   equatable: ^2.0.5
   flutter_blue_plus: ^1.3.4
-  permission_handler:
+  permission_handler: ^12.0.0
   app_settings:
   dartz:
   get_it: ^8.2.0
@@ -46,6 +46,8 @@ dependencies:
 
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter
 
   # The "flutter_lints" package below contains a set of recommended lints to
