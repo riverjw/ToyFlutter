@@ -43,3 +43,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Patrol이 실행할 때 자동 생성하는 파일
+**/test_bundle.dart
+.patrol.env

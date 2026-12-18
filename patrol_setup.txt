@@ -1,0 +1,171 @@
+Downloading packages...
++ adb 0.6.2
++ ansi_styles 0.3.2+1
++ args 2.7.0
++ async 2.13.1
++ ci 0.1.0
++ cli_completion 0.6.0 (0.7.0 available)
++ cli_config 0.2.0
++ cli_util 0.6.2
++ collection 1.19.1
++ coverage 1.16.2
++ crypto 3.0.8
++ dispose_scope 2.1.0
++ equatable 2.1.0 (3.0.0 available)
++ ffi 2.2.0
++ ffi_leak_tracker 0.1.2
++ file 7.0.1
++ fixnum 1.1.1
++ glob 2.2.0
++ http 1.7.0
++ http_parser 4.1.3
++ io 1.1.0
++ json_annotation 4.12.0
++ logging 1.3.0
++ mason_logger 0.3.6
++ meta 1.19.0
++ package_config 3.0.0
++ path 1.9.1
++ patrol_cli 4.10.0
++ patrol_log 0.10.2
++ platform 3.1.6 (3.2.0 available)
++ process 5.0.6
++ pub_semver 2.2.1
++ pub_updater 0.6.0
++ source_maps 0.10.14
++ source_span 1.10.2
++ stack_trace 1.12.2
++ string_scanner 1.4.1
++ term_glyph 1.2.2
++ typed_data 1.4.0
++ uuid 4.7.0
++ version 3.0.2
++ vm_service 15.4.0
++ web 1.1.2
++ win32 6.4.0
++ yaml 3.1.4
+Building package executables...
+Built patrol_cli:main.
+Installed executable patrol.
+Activated patrol_cli 4.10.0.
+
+
+patrol_cli v4.10.0
+
+patrol:
+  app_name: Toy Flutter
+  android:
+    package_name: com.keg.lsa.toy_flutter
+
+
+==================================================
+Patrol 설정 정리 (3 ~ 6단계)
+==================================================
+- 기준 버전: patrol 4.12.0, patrol_cli 4.10.0, Flutter 3.50.0
+- Android 빌드 환경: Gradle 9.5.0, AGP 9.3.1, Kotlin 2.4.20, Java 17
+- 출처: Patrol 공식 문서(patrol.leancode.co), Patrol 저장소 example 앱
+
+
+[3] pubspec.yaml 에 patrol 설정 추가
+--------------------------------------------------
+- 파일 맨 아래, 들여쓰기 없이 맨 왼쪽부터 작성
+- package_name 은 android/app/build.gradle 의 applicationId 와 같아야 함
+
+patrol:
+  app_name: Toy Flutter
+  android:
+    package_name: com.keg.lsa.toy_flutter
+
+- dev_dependencies 에는 `flutter pub add patrol --dev` 로 추가됨 (patrol: ^4.12.0)
+
+
+[4] android/app/build.gradle 수정 (Groovy)
+--------------------------------------------------
+- 4-1. defaultConfig { } 안, versionName 줄 아래
+
+        testInstrumentationRunner "pl.leancode.patrol.PatrolJUnitRunner"
+        testInstrumentationRunnerArguments clearPackageData: "true"
+
+- 4-2. android { } 안, buildTypes { } 블록 아래
+
+    testOptions {
+        execution "ANDROIDX_TEST_ORCHESTRATOR"
+    }
+
+- 4-3. 파일 맨 아래 (flutter { } 블록 다음)
+
+dependencies {
+    androidTestUtil "androidx.test:orchestrator:1.5.1"
+}
+
+- testInstrumentationRunner: 안드로이드 테스트를 Patrol 실행기로 돌리도록 지정
+- clearPackageData: 테스트마다 앱 데이터를 지우고 깨끗한 상태로 시작
+- ANDROIDX_TEST_ORCHESTRATOR: 테스트 하나마다 앱을 새로 띄워서 서로 영향 없음
+- patrol test 가 빌드 중 멈추면 orchestrator 1.5.1 -> 1.6.1 로 변경 (공식 FAQ)
+
+
+[5] MainActivityTest.java 생성
+--------------------------------------------------
+- 경로: android/app/src/androidTest/java/com/keg/lsa/toy_flutter/MainActivityTest.java
+- 첫 줄 package 는 앱 패키지(com.keg.lsa.toy_flutter)로 변경
+- 역할: 안드로이드 테스트 실행기가 Dart 쪽 patrolTest 목록을 받아 하나씩 실행하는 연결 다리
+
+package com.keg.lsa.toy_flutter;
+
+import androidx.test.platform.app.InstrumentationRegistry;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.junit.runners.Parameterized;
+import org.junit.runners.Parameterized.Parameters;
+import pl.leancode.patrol.PatrolJUnitRunner;
+
+@RunWith(Parameterized.class)
+public class MainActivityTest {
+    @Parameters(name = "{0}")
+    public static Object[] testCases() {
+        PatrolJUnitRunner instrumentation = (PatrolJUnitRunner) InstrumentationRegistry.getInstrumentation();
+        instrumentation.setUp(MainActivity.class);
+        instrumentation.waitForPatrolAppService();
+        return instrumentation.listDartTests();
+    }
+
+    public MainActivityTest(String dartTestName) {
+        this.dartTestName = dartTestName;
+    }
+
+    private final String dartTestName;
+
+    @Test
+    public void runDartTest() {
+        PatrolJUnitRunner instrumentation = (PatrolJUnitRunner) InstrumentationRegistry.getInstrumentation();
+        instrumentation.runDartTest(dartTestName);
+    }
+}
+
+- AndroidManifest.xml 의 activity 가 io.flutter.embedding.android.FlutterActivity 이면
+  MainActivity.class 대신 io.flutter.embedding.android.FlutterActivity.class 사용
+- 이 프로젝트는 .MainActivity 라서 그대로 사용
+
+
+[6] .gitignore 추가
+--------------------------------------------------
+- Patrol 실행 시 자동 생성되는 파일이라 커밋 대상 아님
+
+# Patrol이 실행할 때 자동 생성하는 파일
+**/test_bundle.dart
+.patrol.env
+
+
+[확인]
+--------------------------------------------------
+- android 폴더에서 ./gradlew.bat :app:assembleDebugAndroidTest 빌드 성공 (2026-12-18)
+- 빌드 시 경고: patrol 플러그인이 Kotlin Gradle Plugin(KGP)을 직접 적용함
+  - 지금은 경고만, 앞으로 Flutter 버전에서는 빌드 실패 가능
+  - Built-in Kotlin 을 지원하는 patrol 버전이 나오면 flutter pub upgrade patrol 필요
+
+
+[참고: 터미널]
+--------------------------------------------------
+- Git Bash 에서는 patrol 대신 patrol.bat 으로 실행
+  - 또는 ~/.bashrc 에 alias patrol='patrol.bat' 추가
+- ANDROID_HOME = C:\Users\eungk\AppData\Local\Android\sdk (사용자 환경 변수, 설정 완료)
